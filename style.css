@@ -550,6 +550,93 @@ button { font-family: inherit; color: inherit; }
   transform: none; opacity: 1; visibility: visible;
   transition: transform .5s var(--ease-out), opacity .3s ease, visibility 0s linear 0s;
 }
+
+/* ---------- 강화 시트 백드롭 (열렸을 때만) ---------- */
+.dock-backdrop {
+  position: absolute; inset: 0; z-index: 590; pointer-events: none;
+  background: rgba(20, 18, 14, .26);
+  opacity: 0; visibility: hidden;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+#app[data-dock="open"] .dock-backdrop {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .25s ease, visibility 0s linear 0s;
+}
+
+/* ---------- 강화 플로팅 버튼 (기본 접힘 상태) ---------- */
+.up-fab {
+  position: absolute; left: 50%; bottom: calc(10px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 610; pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 15px 0 11px;
+  border: none; border-radius: 999px;
+  background: #171717; color: #fff;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Roboto", sans-serif;
+  font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; line-height: 1;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 255, 255, .72);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .2s var(--ease-pop), opacity .25s ease, visibility 0s linear 0s, background .2s ease, box-shadow .2s ease;
+}
+.up-fab:active { transform: translateX(-50%) scale(.94); }
+.up-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.up-fab-ico { font-size: 14px; line-height: 1; filter: saturate(1.2); }
+.up-fab-halo {
+  position: absolute; inset: -5px; border-radius: 999px; pointer-events: none;
+  opacity: 0; box-shadow: 0 0 0 4px rgba(255, 90, 31, .55), 0 0 22px 4px rgba(255, 90, 31, .55);
+}
+.up-fab-badge {
+  position: absolute; top: -7px; right: -6px;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  background: #e5342b; color: #fff; border: 2px solid #fff;
+  font-size: 11px; font-weight: 800; line-height: 1;
+  display: grid; place-items: center; font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px -4px rgba(229, 52, 43, .8);
+}
+.up-fab-new {
+  display: inline-block; margin-left: 1px; padding: 2px 6px; border-radius: 999px;
+  background: #fff3c4; color: #92400e; font-size: 10px; font-weight: 800; letter-spacing: .03em; line-height: 1.2;
+  transform-origin: 50% 60%;
+}
+.up-fab-new.is-show { animation: newPop .5s var(--ease-pop); }
+@keyframes newPop {
+  0% { transform: scale(.3) rotate(-12deg); opacity: 0; }
+  55% { transform: scale(1.22) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* 구매 가능한 강화가 있을 때: 깜빡이는 글로우 + 배지 */
+.up-fab.is-alert {
+  background: linear-gradient(180deg, #ff7b36 0%, #ff5a1f 100%);
+  box-shadow: 0 12px 24px -12px rgba(255, 90, 31, .85), 0 0 0 3px rgba(255, 255, 255, .82);
+}
+.up-fab.is-alert .up-fab-halo { animation: fabHalo 1.05s ease-in-out infinite; }
+.up-fab.is-alert .up-fab-badge { animation: fabBadge 1.05s ease-in-out infinite; }
+@keyframes fabHalo {
+  0%, 100% { opacity: 0; transform: scale(.96); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes fabBadge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+/* 새로 구매 가능해진 순간: 통통 튀는 바운스 */
+.up-fab.is-ping { animation: fabPing .72s var(--ease-pop); }
+@keyframes fabPing {
+  0% { transform: translateX(-50%) scale(1) rotate(0deg); }
+  35% { transform: translateX(-50%) scale(1.22) rotate(-4deg); }
+  62% { transform: translateX(-50%) scale(.95) rotate(2deg); }
+  100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+}
+/* 시트가 열리면 플로팅 버튼은 숨김 · 시작/엔딩/칼퇴 해금 후에도 숨김 */
+#app[data-dock="open"] .up-fab,
+#app[data-phase="start"] .up-fab,
+#app[data-phase="ending"] .up-fab,
+.up-fab.is-hidden {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .2s var(--ease-pop), opacity .2s ease, visibility 0s linear .2s;
+}
+
 .dock-inner {
   pointer-events: auto;
   max-width: 660px; margin: 0 auto;
@@ -565,6 +652,16 @@ button { font-family: inherit; color: inherit; }
 .dock-progress { flex: 1; height: 4px; border-radius: 2px; background: #efede6; overflow: hidden; min-width: 24px; }
 .dock-progress i { display: block; height: 100%; width: 0%; border-radius: 2px; background: linear-gradient(90deg, #ffb27a, var(--accent)); transition: width .5s var(--ease-out); }
 .dock-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dock-close {
+  flex: none; width: 26px; height: 26px; margin: -2px -2px -2px 0; padding: 0;
+  border: none; border-radius: 8px; background: #f1efe8; color: #474747;
+  font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; touch-action: manipulation;
+  transition: background .15s, transform .12s var(--ease-out);
+}
+.dock-close:hover { background: #e8e5dc; color: #141414; }
+.dock-close:active { transform: scale(.92); }
+.dock-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #dock-list { display: flex; flex-direction: column; gap: 6px; }
 
 .dock { font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Roboto", sans-serif; }
@@ -1172,7 +1269,7 @@ html[lang="en"] .ending-title { font-size: 24px; }
 @keyframes cutFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
 
 #toast {
-  position: absolute; left: 50%; bottom: calc(24px + var(--safe-bottom));
+  position: absolute; left: 50%; bottom: calc(64px + var(--safe-bottom));
   transform: translate(-50%, 16px); z-index: 1000;
   max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px;
   background: rgba(20, 20, 24, .93); color: #fff; font-size: 12.5px; font-weight: 700;
@@ -1218,6 +1315,7 @@ html[lang="en"] .ending-title { font-size: 24px; }
   .banner { top: calc(var(--below-top) + 150px); font-size: 15px; padding: 9px 20px; }
 
   .dock { left: 0; right: 0; bottom: 16px; }
+  .up-fab { bottom: 14px; height: 42px; font-size: 15px; padding: 0 17px 0 13px; }
   .dock-inner { max-width: 700px; padding: 10px 12px 12px; border-radius: 22px; }
   .dock-head { font-size: 12.5px; padding-bottom: 8px; }
   #dock-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1366,6 +1464,8 @@ html[lang="en"] .ending-title { font-size: 24px; }
   .vignette, .flash-layer.is-flash, .w-lucky, .ending-sun, .ending-walker { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
   .ending-stars i { animation: none; opacity: .8; }
   #btn-wrap.is-shake, #btn-wrap.is-shake-big, .combo-badge.is-bump .combo-badge-inner, .work-btn.is-tapped { animation: none !important; }
+  .up-fab.is-alert .up-fab-halo, .up-fab.is-alert .up-fab-badge, .up-fab.is-ping, .up-fab-new.is-show { animation: none !important; }
+  .up-fab.is-alert .up-fab-halo { opacity: .9; }
   .tap-ring, .tap-spark { display: none; }
 }
 

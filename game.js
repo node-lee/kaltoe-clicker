@@ -86,6 +86,10 @@
     cpsText: { ko: '초당 +{n}', en: '+{n}/s' },
     dockTitle: { ko: '업그레이드', en: 'Upgrades' },
     dockCount: { ko: '혼돈 {n} / {t}', en: 'Chaos {n} / {t}' },
+    upFab: { ko: '강화', en: 'Shop' },
+    upFabAria: { ko: '강화 열기', en: 'Open upgrades' },
+    upFabAriaN: { ko: '강화 열기 · 구매 가능 {n}개', en: 'Open upgrades · {n} available' },
+    dockCloseAria: { ko: '강화 창 닫기', en: 'Close upgrades' },
     costUnit: { ko: '멍', en: 'daze' },
     unlocked: { ko: '새 혼돈: {name}', en: 'New chaos: {name}' },
     corner10: { ko: '10배! +10', en: '×10! +10' },
@@ -1214,6 +1218,8 @@
       clickPops: g('click-pops'), tapFx: g('tap-fx'), fxLayer: g('fx-layer'), dock: g('dock'), dockTitle: g('dock-title'),
       comboBadge: g('combo-badge'), comboNum: g('combo-num'),
       dockProgress: g('dock-progress-fill'), dockCount: g('dock-count'), dockList: g('dock-list'),
+      dockBackdrop: g('dock-backdrop'), dockClose: g('dock-close'),
+      upFab: g('up-fab'), upFabLabel: g('up-fab-label'), upFabNew: g('up-fab-new'), upFabBadge: g('up-fab-badge'),
       ending: g('ending'), endingStars: g('ending-stars'), endingSkyline: g('ending-skyline'),
       endingBadge: g('ending-badge'), endingH1: g('ending-h1'), endingSub: g('ending-sub'),
       endingTitleLabel: g('ending-title-label'), endingTitle: g('ending-title'), endingTitleDesc: g('ending-title-desc'),
@@ -1243,10 +1249,14 @@
     metrics.W = W; metrics.H = H;
     metrics.stageTop = Math.round(topbarRect.bottom + tickerH + 4);
     const dockOpen = els.dock.classList.contains('is-open');
-    let dockSpace = 96;
+    let dockSpace = 58;
     if (dockOpen) {
       const db = parseFloat(getComputedStyle(els.dock).bottom);
       dockSpace = els.dock.offsetHeight + (isFinite(db) ? db : 8) + 6;
+    } else if (els.upFab && els.upFab.offsetHeight > 0) {
+      // 접힌 상태: 화면 아래 플로팅 강화 버튼 높이만큼만 비워 둔다
+      const fb = parseFloat(getComputedStyle(els.upFab).bottom);
+      dockSpace = els.upFab.offsetHeight + (isFinite(fb) ? fb : 10) + 12;
     }
     els.app.style.setProperty('--dock-space', dockSpace + 'px');
     metrics.dockSpace = dockSpace;
@@ -1840,6 +1850,98 @@
     }
   }
 
+  /* ---- 강화 시트 드로어 + 플로팅 버튼 알림 ---- */
+  function dockIsOpen() { return els.dock.classList.contains('is-open'); }
+  function setDockOpen(open, opts) {
+    opts = opts || {};
+    if (open) {
+      if (state.phase !== 'playing' || state.leaveReady || dockIsOpen()) return;
+      renderDock(null);
+      els.dock.classList.add('is-open');
+      els.dock.setAttribute('aria-hidden', 'false');
+      els.app.dataset.dock = 'open';
+      els.upFab.setAttribute('aria-expanded', 'true');
+      try { window.dispatchEvent(new CustomEvent('mc-dock-open')); } catch (e) { /* noop */ }
+      refreshMetrics();
+      later(refreshMetrics, 560);
+      if (!opts.silent) Sound.uiTick();
+    } else {
+      els.app.dataset.dock = 'closed';
+      els.upFab.setAttribute('aria-expanded', 'false');
+      if (!dockIsOpen()) return;
+      els.dock.classList.remove('is-open');
+      els.dock.setAttribute('aria-hidden', 'true');
+      refreshMetrics();
+      later(refreshMetrics, 560);
+      if (!opts.silent) Sound.uiTick();
+    }
+  }
+
+  let dockAlertKey = null;
+  let dockNewTimer = 0;
+  let dockPingTimer = 0;
+  function affordableUpgrades() {
+    return currentUpgrades().filter((u) => !state.owned.has(u.id) && state.dopamine >= u.cost);
+  }
+  function resetDockAlert() {
+    dockAlertKey = null;
+    if (dockNewTimer) { clearTimeout(dockNewTimer); dockNewTimer = 0; }
+    if (dockPingTimer) { clearTimeout(dockPingTimer); dockPingTimer = 0; }
+    if (els.upFab) {
+      els.upFab.classList.remove('is-alert', 'is-ping');
+      els.upFab.setAttribute('aria-expanded', 'false');
+      els.upFab.setAttribute('aria-label', t('upFabAria'));
+    }
+    if (els.upFabBadge) { els.upFabBadge.hidden = true; els.upFabBadge.textContent = '0'; }
+    if (els.upFabNew) { els.upFabNew.hidden = true; els.upFabNew.classList.remove('is-show'); }
+  }
+  function updateDockAlert(force) {
+    const fab = els.upFab;
+    if (!fab) return;
+    const active = state.phase === 'playing' && !state.leaveReady;
+    const aff = active ? affordableUpgrades() : [];
+    const key = aff.map((u) => u.id).join(',');
+    if (!force && key === dockAlertKey) return;
+    const prevKey = dockAlertKey;
+    const prevIds = prevKey ? prevKey.split(',') : [];
+    const fresh = (active && prevKey !== null) ? aff.filter((u) => prevIds.indexOf(u.id) < 0) : [];
+    dockAlertKey = key;
+    const n = aff.length;
+    fab.classList.toggle('is-alert', n > 0);
+    fab.classList.toggle('is-hidden', !active);
+    if (els.upFabBadge) {
+      els.upFabBadge.hidden = n === 0;
+      els.upFabBadge.textContent = n > 99 ? '99+' : String(n);
+    }
+    fab.setAttribute('aria-label', n > 0 ? tf('upFabAriaN', { n: n }) : t('upFabAria'));
+    if (!active) {
+      if (dockNewTimer) { clearTimeout(dockNewTimer); dockNewTimer = 0; }
+      if (dockPingTimer) { clearTimeout(dockPingTimer); dockPingTimer = 0; }
+      fab.classList.remove('is-ping');
+      if (els.upFabNew) { els.upFabNew.hidden = true; els.upFabNew.classList.remove('is-show'); }
+      return;
+    }
+    if (fresh.length && !dockIsOpen()) {
+      fab.classList.remove('is-ping');
+      void fab.offsetWidth;
+      fab.classList.add('is-ping');
+      if (dockPingTimer) clearTimeout(dockPingTimer);
+      dockPingTimer = setTimeout(() => { dockPingTimer = 0; fab.classList.remove('is-ping'); }, 760);
+      if (els.upFabNew) {
+        els.upFabNew.hidden = false;
+        els.upFabNew.classList.remove('is-show');
+        void els.upFabNew.offsetWidth;
+        els.upFabNew.classList.add('is-show');
+        if (dockNewTimer) clearTimeout(dockNewTimer);
+        dockNewTimer = setTimeout(() => {
+          dockNewTimer = 0;
+          els.upFabNew.classList.remove('is-show');
+          els.upFabNew.hidden = true;
+        }, 1700);
+      }
+    }
+  }
+
   /* ======================================================================
      게임 진행
      ====================================================================== */
@@ -1851,8 +1953,9 @@
     hideComboBadge();
     els.app.dataset.phase = 'playing';
     updateTitle();
+    setDockOpen(false, { silent: true });
     renderDock(null);
-    els.dock.classList.add('is-open');
+    updateDockAlert(true);
     refreshMetrics();
     later(refreshMetrics, 560);
     updateClockDisplay();
@@ -1890,6 +1993,7 @@
       if (!state.owned.has(list[i].id)) { nextU = list[i]; break; }
     }
     renderDock(nextU ? nextU.id : null);
+    updateDockAlert(false);
     onUpgradeUnlocked(u);
   }
 
@@ -1941,9 +2045,10 @@
 
   function onLeaveUnlocked() {
     state.leaveReady = true;
+    setDockOpen(false, { silent: true });
     updateDockHeader();
     els.dockList.innerHTML = '';
-    els.dock.classList.remove('is-open');
+    updateDockAlert(true);
     els.workBtn.classList.remove('is-coffee');
     els.workBtn.classList.add('is-leave');
     updateWorkBtnLabels();
@@ -2159,6 +2264,7 @@
     updateHud(false);
     updateClockDisplay();
     updateAffordability();
+    updateDockAlert(false);
     updateRing(false);
     if (state.combo > 1 && ts - state.lastClickAt > COMBO_WINDOW) {
       state.combo = 0;
@@ -2641,6 +2747,14 @@
 
     function btnHitRect() {
       const r = els.workBtn.getBoundingClientRect();
+      const ring = els.workBtn.parentNode ? $('.ring', els.workBtn.parentNode) : null;
+      const rr = ring ? ring.getBoundingClientRect() : null;
+      if (rr && rr.width > 0) {
+        return {
+          left: Math.min(r.left, rr.left) - 4, top: Math.min(r.top, rr.top) - 4,
+          right: Math.max(r.right, rr.right) + 4, bottom: Math.max(r.bottom, rr.bottom) + 4
+        };
+      }
       return { left: r.left - 4, top: r.top - 4, right: r.right + 4, bottom: r.bottom + 4 };
     }
     function overlaps(a, b, pad) {
@@ -2677,6 +2791,10 @@
       addRect($('.w-roulette', els.layer));
       addRect($('.w-stock', els.layer));
       addRect($('.w-chat', els.layer));
+      addRect($('.w-lofi', els.layer));
+      addRect($('.w-med', els.layer));
+      addRect($('.w-shred', els.layer));
+      addRect(els.upFab);
       if (!els.coffeeIv.hidden) addRect(els.coffeeIv);
       const toRect = (s) => ({ left: s.x, top: s.y, right: s.x + pw, bottom: s.y + ph });
       const inside = (s) => s.x >= 2 && s.x + pw <= W - 2 && s.y >= topMin - 2 && s.y + ph <= bottomMax + 2;
@@ -2720,7 +2838,8 @@
     }
     function openPopup(type) {
       if (!alive || state.phase !== 'playing') return;
-      if (activeEls.size >= 2) return;
+      if (dockIsOpen()) return; // 강화 시트가 열려 있으면 방해 팝업은 미룸
+      if (activeEls.size >= 1) return; // 한 번에 하나만 떠서 화면을 덜 가리게
       const T = securityText(type);
       const el = document.createElement('div');
       el.className = 'sec-popup sec-' + type;
@@ -2811,7 +2930,7 @@
       activeEls.add(el);
       positionPopup(el);
       Sound.popupDing();
-      later(() => { if (!closed) close(); }, rand(9000, 11500));
+      later(() => { if (!closed) close(); }, rand(5600, 7000));
     }
     function schedule() {
       if (!alive) return;
@@ -2821,9 +2940,9 @@
         if (Math.random() < 0.25) { schedule(); return; } // 가끔 한 박자 쉬어감
         openPopup(pick(types));
         schedule();
-      }, rand(3800, 6200));
+      }, rand(6400, 9200));
     }
-    later(() => { openPopup('cookie'); schedule(); }, 800);
+    later(() => { openPopup('cookie'); schedule(); }, 900);
 
     const onLangChange = () => {
       activeEls.forEach((o) => {
@@ -2833,7 +2952,14 @@
       activeEls.clear();
       if (els.modalLayer) els.modalLayer.innerHTML = '';
     };
+    // 강화 시트를 열면 방해 팝업은 바로 정리 (시트를 가리지 않게)
+    const onDockOpen = () => {
+      activeEls.forEach((o) => o.remove());
+      activeEls.clear();
+      $$('.quiz-backdrop', els.modalLayer).forEach((b) => b.remove());
+    };
     window.addEventListener('mc-lang', onLangChange);
+    window.addEventListener('mc-dock-open', onDockOpen);
 
     widgets.push({
       id: 'security',
@@ -2841,6 +2967,7 @@
       destroy() {
         alive = false;
         window.removeEventListener('mc-lang', onLangChange);
+        window.removeEventListener('mc-dock-open', onDockOpen);
         activeEls.forEach((o) => o.remove());
         activeEls.clear();
         if (els.modalLayer) els.modalLayer.innerHTML = '';
@@ -3537,7 +3664,10 @@
     $$('.lang-opt').forEach((o) => o.classList.toggle('is-active', o.dataset.lang === lang));
     els.hudLabel.textContent = t('dopamine');
     els.dockTitle.textContent = t('dockTitle');
+    els.upFabLabel.textContent = t('upFab');
+    els.dockClose.setAttribute('aria-label', t('dockCloseAria'));
     updateDockHeader();
+    updateDockAlert(true);
     updateWorkBtnLabels();
     const st = currentStage;
     els.clockWarn.textContent = sv(st.clockWarn);
@@ -3653,9 +3783,12 @@
     els.btnCup.hidden = true;
     els.coffeeIv.hidden = true;
     els.ringFg.classList.remove('is-leave');
+    els.app.dataset.dock = 'closed';
     els.dock.classList.remove('is-open');
+    els.dock.setAttribute('aria-hidden', 'true');
     els.dockList.innerHTML = '';
     els.dockProgress.style.width = '0%';
+    resetDockAlert();
     els.ending.hidden = true;
     els.cutFlash.classList.remove('is-cut');
     els.clockChip.classList.remove('is-warn', 'is-done');
@@ -3720,10 +3853,19 @@
     els.stageClose.addEventListener('click', () => closeOverlay());
     els.stageBackdrop.addEventListener('click', () => closeOverlay());
 
+    // 강화 시트: 플로팅 버튼으로 열기 · ✕/바깥(백드롭)/Esc로 닫기
+    els.upFab.addEventListener('click', () => {
+      if (dockIsOpen()) setDockOpen(false);
+      else setDockOpen(true);
+    });
+    els.dockClose.addEventListener('click', () => setDockOpen(false));
+    els.dockBackdrop.addEventListener('click', () => setDockOpen(false));
+
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'Escape') {
         if (overlayOpen) { e.preventDefault(); closeOverlay(); }
+        else if (dockIsOpen()) { e.preventDefault(); setDockOpen(false); }
         return;
       }
       if (overlayOpen) return;
@@ -3806,6 +3948,14 @@
         lang: lang, muted: Sound.muted,
         combo: state.combo, haptics: Haptics.enabled, hapticsSupported: Haptics.supported,
         comboBadge: els.comboBadge ? els.comboBadge.classList.contains('is-show') : false,
+        dockOpen: dockIsOpen(),
+        dockAlert: els.upFab ? els.upFab.classList.contains('is-alert') : false,
+        dockBadge: els.upFabBadge && !els.upFabBadge.hidden ? els.upFabBadge.textContent : null,
+        dockFabHidden: els.upFab ? els.upFab.classList.contains('is-hidden') : true,
+        dockFabPing: els.upFab ? els.upFab.classList.contains('is-ping') : false,
+        dockNew: els.upFabNew ? !els.upFabNew.hidden : false,
+        dockCards: els.dockList ? els.dockList.children.length : 0,
+        affordable: state.phase === 'playing' && !state.leaveReady ? affordableUpgrades().map((u) => u.id) : [],
         audio: Sound.ctx ? Sound.ctx.state : 'none', lofi: !!Sound.lofi, melody: !!Sound.melody,
         ending: state.ending ? {
           timeMs: Math.round(state.ending.timeMs), clicks: state.ending.clicks, chaos: state.ending.chaos,

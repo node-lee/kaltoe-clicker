@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app" data-phase="start" data-chaos="0">
+<div id="app" data-phase="start" data-chaos="0" data-dock="closed">
 
   <!-- 배경 장식 (혼돈 단계에 따라 은은하게 변함) -->
   <div class="bg-fx" aria-hidden="true">
@@ -131,13 +131,26 @@
     <div id="tap-fx" aria-hidden="true"></div>
     <div id="fx-layer" aria-hidden="true"></div>
 
-    <!-- 업그레이드 독 -->
-    <section id="dock" class="dock" aria-label="업그레이드">
+    <!-- 강화 시트 백드롭 (시트가 열릴 때만 보임) -->
+    <div id="dock-backdrop" class="dock-backdrop" aria-hidden="true"></div>
+
+    <!-- 강화 플로팅 버튼 (기본: 업그레이드 시트 접힘 · 구매 가능하면 깜빡임) -->
+    <button id="up-fab" class="up-fab" type="button" aria-controls="dock" aria-expanded="false" aria-label="강화 열기">
+      <span class="up-fab-halo" aria-hidden="true"></span>
+      <span class="up-fab-ico" aria-hidden="true">⚡</span>
+      <span class="up-fab-label" id="up-fab-label">강화</span>
+      <span class="up-fab-new" id="up-fab-new" hidden aria-hidden="true">NEW!</span>
+      <span class="up-fab-badge" id="up-fab-badge" hidden aria-hidden="true">0</span>
+    </button>
+
+    <!-- 업그레이드 시트 (기본 닫힘 · 강화 버튼을 누르면 올라옴) -->
+    <section id="dock" class="dock" role="dialog" aria-modal="false" aria-hidden="true" aria-label="업그레이드">
       <div class="dock-inner">
         <div class="dock-head">
           <span class="dock-head-title" id="dock-title">업그레이드</span>
           <span class="dock-progress"><i id="dock-progress-fill"></i></span>
           <span class="dock-count" id="dock-count">혼돈 0 / 16</span>
+          <button id="dock-close" class="dock-close" type="button" aria-label="강화 창 닫기">✕</button>
         </div>
         <div id="dock-list"></div>
       </div>
