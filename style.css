@@ -121,6 +121,24 @@ button { font-family: inherit; color: inherit; }
 }
 [data-phase="ending"] #play { display: none; }
 [data-phase="start"] #play { pointer-events: none; }
+/* 버튼·링 컨테이너 미세 흔들림 (기존 중앙 정렬 transform 유지) */
+#btn-wrap.is-shake { animation: wrapShake .2s linear; }
+#btn-wrap.is-shake-big { animation: wrapShakeBig .28s linear; }
+@keyframes wrapShake {
+  0%, 100% { transform: translate(-50%, -50%) scale(.5); }
+  20% { transform: translate(calc(-50% - 2.5px), calc(-50% + 1.5px)) scale(.5); }
+  45% { transform: translate(calc(-50% + 2.5px), calc(-50% - 1.5px)) scale(.5); }
+  70% { transform: translate(calc(-50% - 2px), calc(-50% - 1px)) scale(.5); }
+  88% { transform: translate(calc(-50% + 1.5px), calc(-50% + 1px)) scale(.5); }
+}
+@keyframes wrapShakeBig {
+  0%, 100% { transform: translate(-50%, -50%) scale(.5); }
+  15% { transform: translate(calc(-50% - 4px), calc(-50% + 2.5px)) scale(.5); }
+  35% { transform: translate(calc(-50% + 4px), calc(-50% - 2.5px)) scale(.5); }
+  55% { transform: translate(calc(-50% - 3px), calc(-50% - 2px)) scale(.5); }
+  75% { transform: translate(calc(-50% + 2.5px), calc(-50% + 1.5px)) scale(.5); }
+  90% { transform: translate(calc(-50% - 1.5px), calc(-50% + 1px)) scale(.5); }
+}
 
 /* ---------- 상단 바 ---------- */
 .topbar {
@@ -190,6 +208,10 @@ button { font-family: inherit; color: inherit; }
 .icon-btn.is-muted .ico-on { display: none; }
 .icon-btn.is-muted .ico-off { display: block; }
 .icon-btn.is-muted { color: #b91c1c; border-color: #f7c9c4; background: #fff5f4; }
+/* 진동 토글 */
+#haptics-btn.is-off .ico-on { display: none; }
+#haptics-btn.is-off .ico-off { display: block; }
+#haptics-btn.is-off { color: #8b8b86; border-color: var(--line); background: rgba(255, 255, 255, .6); }
 
 /* ---------- HUD ---------- */
 .hud {
@@ -259,7 +281,10 @@ button { font-family: inherit; color: inherit; }
 /* ---------- 메인 버튼 영역 ---------- */
 #btn-wrap {
   position: absolute; left: 50%; top: calc(50% - 42px);
-  width: 220px; height: 220px; transform: translate(-50%, -50%);
+  width: 220px; height: 220px;
+  /* 버튼·링·컵·수혈팩을 통째로 50% 축소 (모바일 148px→74px, 데스크톱 176px→88px) */
+  transform: translate(-50%, -50%) scale(.5);
+  transform-origin: 50% 50%;
   display: grid; place-items: center;
   z-index: 500; pointer-events: none;
 }
@@ -297,13 +322,24 @@ button { font-family: inherit; color: inherit; }
   -webkit-tap-highlight-color: transparent;
   transition:
     width .45s var(--ease-pop), height .45s var(--ease-pop),
-    background .45s ease, box-shadow .3s ease, transform .08s ease;
+    background .45s ease, box-shadow .3s ease, transform .05s ease;
   will-change: transform;
 }
 @media (hover: hover) and (pointer: fine) {
   .work-btn:hover { transform: translateY(-2px); box-shadow: 0 28px 44px -20px rgba(0,0,0,.6), 0 0 0 6px rgba(255,255,255,.85), inset 0 1.5px 0 rgba(255,255,255,.22), inset 0 -8px 16px rgba(0,0,0,.45); }
 }
-.work-btn:active, .work-btn.is-pressed { transform: scale(.935); }
+.work-btn:active, .work-btn.is-pressed { transform: scale(.92); }
+/* 축소된 버튼(실제 74px) 주변까지 터치 영역을 넓혀 실제 판정 지름 약 88px 확보 */
+.work-btn::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+.work-btn.is-tapped { animation: btnTap .3s var(--ease-pop); }
+@keyframes btnTap {
+  0% { transform: scale(.92); }
+  38% { transform: scale(1.055); }
+  66% { transform: scale(.972); }
+  84% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+.work-btn.is-leave.is-tapped { animation: btnTap .3s var(--ease-pop), leavePulse 1.5s ease-in-out infinite; }
 .work-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
 .work-btn-label {
   font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1.12;
@@ -336,7 +372,7 @@ button { font-family: inherit; color: inherit; }
 }
 .work-btn.is-pressed .btn-cup { transform: rotate(-4deg) scale(1.06); }
 .coffee-iv {
-  position: absolute; left: 14px; top: -68px; width: 78px; height: 132px;
+  position: absolute; left: -30px; top: -52px; width: 78px; height: 132px;
   pointer-events: none; z-index: 3; transform-origin: 50% 100%;
   animation: ivSwing 3.2s ease-in-out infinite;
   filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .18));
@@ -376,21 +412,88 @@ button { font-family: inherit; color: inherit; }
 .work-btn > .work-btn-label, .work-btn > .work-btn-sub { position: relative; z-index: 2; }
 .ripple {
   position: absolute; border-radius: 50%; pointer-events: none;
-  background: rgba(255, 255, 255, .22);
+  background: radial-gradient(circle, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .12) 55%, rgba(255, 255, 255, 0) 72%);
   transform: translate(-50%, -50%) scale(0);
-  animation: rippleOut .5s ease-out forwards;
+  animation: rippleOut .48s cubic-bezier(.18, .7, .3, 1) forwards;
   z-index: 1;
 }
-@keyframes rippleOut { to { transform: translate(-50%, -50%) scale(3.2); opacity: 0; } }
+@keyframes rippleOut { to { transform: translate(-50%, -50%) scale(3.6); opacity: 0; } }
+
+/* ---------- 연타 콤보 배지 ---------- */
+.combo-badge {
+  position: absolute; left: 50%; top: 40%; z-index: 513;
+  transform: translate(-50%, -82%) scale(.6); opacity: 0;
+  pointer-events: none; white-space: nowrap;
+  transition: opacity .16s ease, transform .24s var(--ease-pop);
+  will-change: transform, opacity;
+}
+.combo-badge.is-show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.combo-badge-inner {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 5px 13px 5px 10px; border-radius: 999px;
+  font-family: var(--font-display); font-weight: 400;
+  font-size: 15px; line-height: 1; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(180deg, #4b5563 0%, #1f2937 100%);
+  box-shadow: 0 10px 20px -12px rgba(0, 0, 0, .6), 0 0 0 2px rgba(255, 255, 255, .82), inset 0 1px 0 rgba(255, 255, 255, .35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .28);
+  transition: background .18s ease, box-shadow .18s ease;
+}
+.combo-badge b { font-weight: 400; font-size: 20px; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.combo-badge[data-heat="1"] .combo-badge-inner {
+  background: linear-gradient(180deg, #ffb347 0%, #ff7a1a 100%);
+  box-shadow: 0 10px 20px -12px rgba(255, 122, 26, .8), 0 0 0 2px rgba(255, 255, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.combo-badge[data-heat="2"] .combo-badge-inner {
+  background: linear-gradient(180deg, #ff7a3d 0%, #e5342b 100%);
+  box-shadow: 0 0 18px rgba(255, 110, 40, .65), 0 0 0 2px rgba(255, 255, 255, .88), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.combo-badge[data-heat="3"] .combo-badge-inner {
+  background: linear-gradient(90deg, #ff2d55 0%, #ff7a1a 48%, #ffd166 100%);
+  box-shadow: 0 0 26px rgba(255, 90, 31, .85), 0 0 0 2px #fff, inset 0 1px 0 rgba(255, 255, 255, .5);
+  animation: comboGlow .45s ease-in-out infinite alternate;
+}
+@keyframes comboGlow { from { filter: brightness(1); } to { filter: brightness(1.14); } }
+.combo-badge.is-bump .combo-badge-inner { animation: comboBump .22s var(--ease-pop); }
+.combo-badge.is-bump[data-heat="3"] .combo-badge-inner { animation: comboBump .22s var(--ease-pop), comboGlow .45s ease-in-out .22s infinite alternate; }
+@keyframes comboBump {
+  0% { transform: scale(.78) rotate(-4deg); }
+  55% { transform: scale(1.18) rotate(2.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
 
 /* ---------- 클릭 팝업 ---------- */
-#click-pops { position: absolute; inset: 0; z-index: 470; pointer-events: none; overflow: hidden; }
+#click-pops { position: absolute; inset: 0; z-index: 512; pointer-events: none; overflow: hidden; }
+#tap-fx { position: absolute; inset: 0; z-index: 511; pointer-events: none; overflow: hidden; }
+.tap-ring {
+  position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border-radius: 50%; border: 2.5px solid var(--c, #ffb37a);
+  box-shadow: 0 0 10px var(--c, #ffb37a), inset 0 0 5px rgba(255, 255, 255, .4);
+  pointer-events: none; opacity: 0;
+  animation: tapRing .44s cubic-bezier(.18, .72, .28, 1) forwards;
+}
+@keyframes tapRing {
+  0% { opacity: .95; transform: scale(.5); }
+  55% { opacity: .55; }
+  100% { opacity: 0; transform: scale(calc(3.9 * var(--pw, 1))); }
+}
+.tap-spark {
+  position: absolute; margin: -2px 0 0 -2px; border-radius: 50%;
+  background: var(--c, #ffb347); pointer-events: none;
+  box-shadow: 0 0 6px var(--c, #ffb347);
+  animation: tapSpark .46s cubic-bezier(.15, .7, .3, 1) forwards;
+}
+@keyframes tapSpark {
+  0% { opacity: 1; transform: translate(0, 0) scale(1.15); }
+  70% { opacity: .85; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -30px)) scale(.25); }
+}
 .pop {
+  --rot: 0deg; --sc: 1; --dx: 0px;
   position: absolute; transform: translate(-50%, -50%);
   font-family: var(--font-display); font-size: 21px; color: #161616;
   white-space: nowrap; will-change: transform, opacity;
   text-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 0 8px rgba(255, 255, 255, .75);
-  animation: popRise .82s cubic-bezier(.2, .7, .3, 1) forwards;
+  animation: popRise .86s cubic-bezier(.2, .7, .3, 1) forwards;
 }
 .pop.crit {
   font-size: 27px; color: #e5342b; letter-spacing: -.01em;
@@ -403,10 +506,11 @@ button { font-family: inherit; color: inherit; }
 .pop.bonus.gold { color: #a16207; font-size: 22px; }
 .pop.small { font-size: 15px; }
 @keyframes popRise {
-  0% { opacity: 0; transform: translate(-50%, -40%) scale(.55); }
-  14% { opacity: 1; transform: translate(-50%, -75%) scale(1.18); }
-  30% { transform: translate(-50%, -92%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -230%) scale(.95); }
+  0% { opacity: 0; transform: translate(-50%, -40%) translateX(0) rotate(var(--rot)) scale(calc(.55 * var(--sc))); }
+  14% { opacity: 1; transform: translate(-50%, -76%) translateX(calc(var(--dx) * .45)) rotate(var(--rot)) scale(calc(1.24 * var(--sc))); }
+  32% { transform: translate(-50%, -96%) translateX(calc(var(--dx) * .8)) rotate(calc(var(--rot) * .8)) scale(calc(1 * var(--sc))); }
+  48% { transform: translate(-50%, -126%) translateX(var(--dx)) rotate(calc(var(--rot) * .5)) scale(calc(1.08 * var(--sc))); }
+  100% { opacity: 0; transform: translate(-50%, -245%) translateX(calc(var(--dx) * 1.5)) rotate(0deg) scale(calc(.9 * var(--sc))); }
 }
 @keyframes popCrit {
   0% { opacity: 0; transform: translate(-50%, -40%) scale(.4) rotate(-7deg); }
@@ -1109,7 +1213,7 @@ html[lang="en"] .ending-title { font-size: 24px; }
   .work-btn.is-coffee, .work-btn.is-leave { width: 198px; height: 198px; }
   .work-btn.is-coffee .work-btn-label, .work-btn.is-leave .work-btn-label { font-size: 43px; }
   .btn-cup { width: 68px; height: 82px; right: -22px; top: -18px; }
-  .coffee-iv { left: 26px; top: -72px; transform: scale(1.08); transform-origin: 50% 100%; }
+  .coffee-iv { left: -10px; top: -64px; transform: scale(1.08); transform-origin: 50% 100%; }
 
   .banner { top: calc(var(--below-top) + 150px); font-size: 15px; padding: 9px 20px; }
 
@@ -1226,7 +1330,7 @@ html[lang="en"] .ending-title { font-size: 24px; }
   .work-btn.is-coffee, .work-btn.is-leave { width: 146px; height: 146px; }
   .work-btn.is-coffee .work-btn-label, .work-btn.is-leave .work-btn-label { font-size: 31px; }
   .btn-cup { width: 48px; height: 58px; right: -16px; top: -13px; }
-  .coffee-iv { transform: scale(.82); transform-origin: 50% 100%; left: -12px; top: -34px; }
+  .coffee-iv { transform: scale(.82); transform-origin: 50% 100%; left: -34px; top: -28px; }
   .dock-inner { padding: 6px; border-radius: 16px; }
   .dock-head { padding-bottom: 5px; }
   #dock-list { gap: 5px; }
@@ -1261,6 +1365,8 @@ html[lang="en"] .ending-title { font-size: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .vignette, .flash-layer.is-flash, .w-lucky, .ending-sun, .ending-walker { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
   .ending-stars i { animation: none; opacity: .8; }
+  #btn-wrap.is-shake, #btn-wrap.is-shake-big, .combo-badge.is-bump .combo-badge-inner, .work-btn.is-tapped { animation: none !important; }
+  .tap-ring, .tap-spark { display: none; }
 }
 
 /* ==========================================================================

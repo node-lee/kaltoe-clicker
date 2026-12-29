@@ -108,6 +108,12 @@
     shareFail: { ko: '복사에 실패했어요. 기록을 직접 적어 주세요.', en: 'Copy failed. Please note it down.' },
     muteAria: { ko: '소리 끄기', en: 'Mute sound' },
     unmuteAria: { ko: '소리 켜기', en: 'Unmute sound' },
+    hapticsOnAria: { ko: '진동 끄기', en: 'Turn vibration off' },
+    hapticsOffAria: { ko: '진동 켜기', en: 'Turn vibration on' },
+    hapticsTitle: { ko: '진동', en: 'Vibration' },
+    hapticsOnToast: { ko: '진동 켜짐 📳', en: 'Vibration on 📳' },
+    hapticsOffToast: { ko: '진동 꺼짐', en: 'Vibration off' },
+    hapticsUnsupported: { ko: '이 기기에서는 진동을 지원하지 않아요', en: 'Vibration is not supported on this device' },
     dayBadgeAria: { ko: '요일 선택 열기', en: 'Open day select' },
     overlayTitle: { ko: '요일 선택', en: 'Choose a day' },
     overlaySub: { ko: '클리어한 요일로 바로 출근할 수 있어요', en: 'Jump straight to any day you have cleared' },
@@ -1200,12 +1206,13 @@
   function cacheEls() {
     const g = (id) => document.getElementById(id);
     els = {
-      app: g('app'), layer: g('widget-layer'), hud: g('hud'), hudLabel: g('hud-label'), dopNum: g('dopamine-num'),
+      app: g('app'), play: g('play'), layer: g('widget-layer'), hud: g('hud'), hudLabel: g('hud-label'), dopNum: g('dopamine-num'),
       cpsRow: g('cps-row'), cpsText: g('cps-text'), ticker: g('news-ticker'), newsBadgeText: g('news-badge-text'),
       newsTrack: g('news-track'), vignette: g('vignette'), flash: g('flash-layer'), banner: g('banner'),
       btnWrap: g('btn-wrap'), ringFg: g('ring-fg'), coffeeIv: g('coffee-iv'), workBtn: g('work-btn'),
       workBtnLabel: g('work-btn-label'), workBtnSub: g('work-btn-sub'), btnCup: g('btn-cup'),
-      clickPops: g('click-pops'), fxLayer: g('fx-layer'), dock: g('dock'), dockTitle: g('dock-title'),
+      clickPops: g('click-pops'), tapFx: g('tap-fx'), fxLayer: g('fx-layer'), dock: g('dock'), dockTitle: g('dock-title'),
+      comboBadge: g('combo-badge'), comboNum: g('combo-num'),
       dockProgress: g('dock-progress-fill'), dockCount: g('dock-count'), dockList: g('dock-list'),
       ending: g('ending'), endingStars: g('ending-stars'), endingSkyline: g('ending-skyline'),
       endingBadge: g('ending-badge'), endingH1: g('ending-h1'), endingSub: g('ending-sub'),
@@ -1215,7 +1222,7 @@
       endingBest: g('ending-best'), shareBtn: g('share-btn'), shareBtnLabel: g('share-btn-label'),
       restartBtn: g('restart-btn'), restartBtnLabel: g('restart-btn-label'), endingFoot: g('ending-foot'),
       topbar: $('.topbar'), clockChip: g('clock-chip'), clockDay: g('clock-day'), clockTime: g('clock-time'),
-      clockWarn: g('clock-warn'), langBtn: g('lang-btn'), muteBtn: g('mute-btn'), cutFlash: g('cut-flash'),
+      clockWarn: g('clock-warn'), langBtn: g('lang-btn'), muteBtn: g('mute-btn'), hapticsBtn: g('haptics-btn'), cutFlash: g('cut-flash'),
       toast: g('toast'), themeMeta: g('theme-color-meta'), favicon: g('favicon'), rippleLayer: g('ripple-layer'),
       modalLayer: g('modal-layer'), dayBadge: g('day-badge'),
       stageOverlay: g('stage-overlay'), stageBackdrop: g('stage-backdrop'), stageGrid: g('stage-grid'),
@@ -1246,6 +1253,7 @@
     metrics.stageBottom = H - dockSpace;
     const br = els.workBtn.getBoundingClientRect();
     metrics.workRect = { left: br.left, top: br.top, right: br.right, bottom: br.bottom, cx: br.left + br.width / 2, cy: br.top + br.height / 2 };
+    if (els.comboBadge && els.comboBadge.classList.contains('is-show')) positionComboBadge(metrics.workRect);
   }
   function bounceBounds() {
     const W = metrics.W || window.innerWidth;
@@ -1359,12 +1367,22 @@
     /* 효과음 */
     click(combo) {
       if (!this.ctx) return;
-      const f = 560 + Math.min(combo || 0, 14) * 16;
-      this.tone({ freq: f, end: f * 0.55, type: 'triangle', dur: 0.055, vol: 0.15 });
-      this.noise({ dur: 0.022, vol: 0.045, type: 'highpass', freq: 2400 });
+      // 콤보가 올라갈수록 미세하게 피치 업 (최대 +7.2반음)
+      const c = clamp((combo || 1) - 1, 0, 16);
+      const f = 540 * Math.pow(2, (c * 0.45) / 12);
+      this.tone({ freq: f, end: f * 0.56, type: 'triangle', dur: 0.055, vol: 0.14 });
+      // 경쾌한 팝/틱: 한 옥타브 위 짧은 사인 + 고역 노이즈
+      this.tone({ freq: f * 2.02, end: f * 1.5, type: 'sine', dur: 0.032, vol: 0.045 + Math.min(c, 10) * 0.003 });
+      this.noise({ dur: 0.018, vol: 0.036, type: 'highpass', freq: 2600 + Math.min(c, 12) * 90 });
       if (state.owned.has('coffee')) {
         this.tone({ freq: 1900 + Math.random() * 320, type: 'sine', dur: 0.04, vol: 0.045 });
       }
+    },
+    comboMilestone(level) {
+      if (!this.ctx) return;
+      const base = 880 * Math.pow(2, Math.min(Math.max(level || 1, 1) - 1, 4) / 12);
+      this.tone({ freq: base, type: 'triangle', dur: 0.09, vol: 0.075 });
+      this.tone({ freq: base * 1.5, type: 'triangle', dur: 0.14, vol: 0.07, delay: 0.055 });
     },
     crit() {
       this.tone({ freq: 360, end: 75, type: 'sawtooth', dur: 0.26, vol: 0.11 });
@@ -1587,14 +1605,53 @@
   /* ======================================================================
      작은 유틸 동작
      ====================================================================== */
-  let lastVib = 0;
-  function vibrate(ms) {
-    if (!ms) return;
-    const now = performance.now();
-    if (now - lastVib < 55) return;
-    lastVib = now;
-    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* noop */ }
-  }
+  /* 진동(Haptics) — navigator.vibrate 지원 기기(안드로이드 Chrome 등)에서만 동작, 미지원 브라우저는 조용히 skip */
+  const Haptics = {
+    supported: (function () {
+      try { return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; } catch (e) { return false; }
+    })(),
+    enabled: true,
+    busyUntil: 0,
+    pulse(pattern, force) {
+      if (!this.enabled || !this.supported) return false;
+      const now = performance.now();
+      if (!force && now < this.busyUntil) return false; // 진행 중인 패턴을 다음 타격이 끊지 않도록
+      const arr = Array.isArray(pattern) ? pattern : [pattern];
+      let total = 0;
+      for (let i = 0; i < arr.length; i++) total += arr[i];
+      try {
+        const ok = navigator.vibrate(arr.length === 1 ? arr[0] : arr);
+        if (ok !== false) this.busyUntil = now + Math.max(total, 16) + 10;
+        return ok !== false;
+      } catch (e) { return false; }
+    },
+    click(combo) {
+      if (combo >= 10 && combo % 10 === 0) return this.pulse([15, 25, 18]); // 10·20·30연타 마일스톤
+      if (combo >= 2) return this.pulse(18);                                // 빠른 연타
+      return this.pulse(12);                                                // 일반 클릭
+    },
+    buy() { return this.pulse([12, 20, 12], true); },
+    clear() { return this.pulse([25, 40, 25, 40, 60], true); }
+  };
+
+  const COMBO_WINDOW = 480;   // ms — 이 간격 안에 다시 누르면 콤보 유지
+  const COMBO_MAX = 99;
+  const REDUCED_MOTION = (function () {
+    try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  })();
+  const COMBO_COLORS = [
+    ['#ffb37a', '#ffd9b8', '#ffffff'],
+    ['#ff9f43', '#ffd166', '#fff3d6'],
+    ['#ff5a1f', '#ff8a3d', '#ffd166'],
+    ['#ff2d55', '#ff5a1f', '#ffd166', '#ffffff']
+  ];
+  const RIPPLE_BG = [
+    'radial-gradient(circle, rgba(255,255,255,.42) 0%, rgba(255,255,255,.12) 55%, rgba(255,255,255,0) 72%)',
+    'radial-gradient(circle, rgba(255,196,110,.55) 0%, rgba(255,160,70,.18) 55%, rgba(255,160,70,0) 72%)',
+    'radial-gradient(circle, rgba(255,130,70,.62) 0%, rgba(255,90,31,.22) 55%, rgba(255,90,31,0) 72%)',
+    'radial-gradient(circle, rgba(255,90,110,.7) 0%, rgba(255,150,60,.25) 55%, rgba(255,150,60,0) 72%)'
+  ];
+  function comboHeat(c) { return c >= 20 ? 3 : c >= 10 ? 2 : c >= 5 ? 1 : 0; }
 
   function currentClickPower() { return state.clickPower; }
   function recomputeClickPower() {
@@ -1604,15 +1661,24 @@
     state.clickPower = p;
   }
 
-  /* 팝업 (떠오르는 숫자) */
-  function spawnPopAt(x, y, text, cls) {
+  /* 팝업 (떠오르는 숫자) — 클릭 팝은 살짝 랜덤한 각도·크기로 통통 튀며 상승 */
+  function spawnPopAt(x, y, text, cls, opts) {
+    if (els.clickPops.childElementCount > 60) return; // 폭주하는 연타·위젯에서 DOM 상한
     const s = document.createElement('span');
+    const o = opts || {};
     s.className = 'pop ' + (cls || '');
     s.textContent = text;
     s.style.left = clamp(x, 28, window.innerWidth - 28) + 'px';
     s.style.top = clamp(y, 34, window.innerHeight - 34) + 'px';
+    if (o.juice) {
+      s.style.setProperty('--rot', rand(-13, 13).toFixed(1) + 'deg');
+      s.style.setProperty('--dx', rand(-22, 22).toFixed(1) + 'px');
+      s.style.setProperty('--sc', rand(0.9, 1.24).toFixed(2));
+    } else if (o.scale) {
+      s.style.setProperty('--sc', o.scale);
+    }
     els.clickPops.appendChild(s);
-    setTimeout(() => { s.remove(); }, (cls && cls.indexOf('crit') >= 0) ? 1080 : 900);
+    setTimeout(() => { s.remove(); }, (cls && cls.indexOf('crit') >= 0) ? 1100 : (o.ttl || 920));
   }
   function gainBonus(amount, opts) {
     amount = Math.max(1, Math.round(amount));
@@ -1782,6 +1848,7 @@
     state.elapsedMs = 0;
     state.lastClickAt = 0;
     state.combo = 0;
+    hideComboBadge();
     els.app.dataset.phase = 'playing';
     updateTitle();
     renderDock(null);
@@ -1812,7 +1879,7 @@
     if (u.cps) state.cps += u.cps;
     recomputeClickPower();
     Sound.buy();
-    vibrate(12);
+    Haptics.buy();
     updateChaosStage();
     updateHud(true);
     if (id === FINAL_ID) { onLeaveUnlocked(); return; }
@@ -1901,18 +1968,112 @@
   let pressTimer = 0;
   function pressFx() {
     els.workBtn.classList.add('is-pressed');
+    els.workBtn.classList.remove('is-tapped');
+    void els.workBtn.offsetWidth;
+    els.workBtn.classList.add('is-tapped');
     if (pressTimer) clearTimeout(pressTimer);
-    pressTimer = setTimeout(() => { els.workBtn.classList.remove('is-pressed'); }, 95);
+    pressTimer = setTimeout(() => { els.workBtn.classList.remove('is-pressed', 'is-tapped'); }, 310);
   }
-  function rippleAt(lx, ly) {
-    if (!els.rippleLayer) return;
+  function rippleAt(u, v, heat, power) {
+    if (!els.rippleLayer || els.rippleLayer.childElementCount > 10) return;
     const r = document.createElement('span');
     r.className = 'ripple';
-    r.style.left = lx + 'px';
-    r.style.top = ly + 'px';
-    r.style.width = '74px'; r.style.height = '74px';
+    const sz = power ? 88 : 74;
+    r.style.left = (clamp(u, 0, 1) * 100).toFixed(1) + '%';
+    r.style.top = (clamp(v, 0, 1) * 100).toFixed(1) + '%';
+    r.style.width = sz + 'px'; r.style.height = sz + 'px';
+    r.style.background = RIPPLE_BG[heat || 0];
     els.rippleLayer.appendChild(r);
     setTimeout(() => r.remove(), 520);
+  }
+
+  /* 탭 지점에서 퍼지는 링 + 파티클 */
+  function spawnTapRing(x, y, color, power, delay) {
+    if (!els.tapFx) return;
+    const r = document.createElement('span');
+    r.className = 'tap-ring';
+    r.style.left = x + 'px'; r.style.top = y + 'px';
+    r.style.setProperty('--c', color);
+    r.style.setProperty('--pw', String(power || 1));
+    if (delay) r.style.animationDelay = delay + 's';
+    els.tapFx.appendChild(r);
+    setTimeout(() => r.remove(), 560 + (delay ? delay * 1000 : 0));
+  }
+  function spawnTapSpark(x, y, pal, big) {
+    if (!els.tapFx) return;
+    const s = document.createElement('span');
+    s.className = 'tap-spark';
+    const ang = rand(0, Math.PI * 2);
+    const dist = big ? rand(26, 58) : rand(16, 38);
+    const sz = big ? rand(3, 5.5) : rand(2.5, 4.5);
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.width = sz.toFixed(1) + 'px'; s.style.height = sz.toFixed(1) + 'px';
+    s.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+    s.style.setProperty('--dy', (Math.sin(ang) * dist - 12).toFixed(1) + 'px');
+    s.style.setProperty('--c', pick(pal));
+    els.tapFx.appendChild(s);
+    setTimeout(() => s.remove(), 540);
+  }
+  let lastTapFxAt = 0;
+  function tapFx(x, y, combo, heat, crit, milestone) {
+    if (REDUCED_MOTION || !els.tapFx) return;
+    const now = performance.now();
+    // 극단적 연타에서도 DOM·애니메이션이 폭주하지 않도록 상한
+    if (!milestone && (now - lastTapFxAt < 26 || els.tapFx.childElementCount > 32)) return;
+    lastTapFxAt = now;
+    const pal = COMBO_COLORS[heat];
+    spawnTapRing(x, y, pal[0], crit ? 1.25 : (milestone ? 1.2 : 1), 0);
+    if (milestone) {
+      spawnTapRing(x, y, pal[2], 1.55, 0.07);
+      spawnTapRing(x, y, pal[1], 1.1, 0.15);
+    }
+    const n = milestone ? 12 : (crit ? 8 : (combo >= 5 ? 4 : 3));
+    for (let i = 0; i < n; i++) spawnTapSpark(x, y, pal, milestone);
+  }
+
+  /* 버튼·링 컨테이너 미세 흔들림 */
+  let shakeTimer = 0;
+  let lastShakeAt = 0;
+  function shakePlay(big) {
+    if (!els.btnWrap || REDUCED_MOTION) return;
+    const now = performance.now();
+    if (!big && now - lastShakeAt < 60) return;
+    lastShakeAt = now;
+    els.btnWrap.classList.remove('is-shake', 'is-shake-big');
+    void els.btnWrap.offsetWidth;
+    els.btnWrap.classList.add(big ? 'is-shake-big' : 'is-shake');
+    if (shakeTimer) clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(() => { els.btnWrap.classList.remove('is-shake', 'is-shake-big'); shakeTimer = 0; }, big ? 320 : 240);
+  }
+
+  /* 콤보 배지 — 버튼 바로 위에 띄워 배치 (버튼 크기에 연동) */
+  function positionComboBadge(rect) {
+    if (!els.comboBadge) return;
+    const r = rect || metrics.workRect;
+    if (!r) return;
+    els.comboBadge.style.left = Math.round(r.cx) + 'px';
+    els.comboBadge.style.top = Math.round(r.top - 8) + 'px';
+  }
+  let lastBadgeCombo = -1;
+  let lastBadgeAt = 0;
+  function updateComboBadge(combo, rect) {
+    if (!els.comboBadge) return;
+    positionComboBadge(rect);
+    const now = performance.now();
+    if (combo === lastBadgeCombo && now - lastBadgeAt < 45) return;
+    lastBadgeCombo = combo;
+    lastBadgeAt = now;
+    els.comboNum.textContent = 'x' + combo;
+    els.comboBadge.dataset.heat = String(comboHeat(combo));
+    els.comboBadge.classList.add('is-show');
+    els.comboBadge.classList.remove('is-bump');
+    void els.comboBadge.offsetWidth;
+    els.comboBadge.classList.add('is-bump');
+  }
+  function hideComboBadge() {
+    if (!els.comboBadge) return;
+    lastBadgeCombo = -1;
+    els.comboBadge.classList.remove('is-show', 'is-bump');
   }
 
   function doWorkClick(e) {
@@ -1925,8 +2086,12 @@
       y = rect.cy - 6;
     }
     const now = performance.now();
-    state.combo = (now - state.lastClickAt < 380) ? Math.min(state.combo + 1, 30) : 0;
+    const gap = now - state.lastClickAt;
+    state.combo = (gap < COMBO_WINDOW) ? Math.min(state.combo + 1, COMBO_MAX) : 1;
     state.lastClickAt = now;
+    const combo = state.combo;
+    const heat = comboHeat(combo);
+    const milestone = combo >= 10 && combo % 10 === 0;
     const crit = state.owned.has('popup') && Math.random() < 0.15;
     const base = state.clickPower;
     const gain = crit ? base * 7 : base;
@@ -1935,16 +2100,21 @@
     state.clicks += 1;
     if (crit) state.crits += 1;
 
-    Sound.click(state.combo);
+    Haptics.click(combo);
+    Sound.click(combo);
     if (crit) Sound.crit();
-    if (state.owned.has('coffee')) vibrate(8);
+    if (milestone) Sound.comboMilestone(combo / 10);
     pressFx();
-    rippleAt(x - rect.left, y - rect.top);
+    rippleAt((x - rect.left) / rect.width, (y - rect.top) / rect.height, heat, milestone || crit);
+    tapFx(x, y, combo, heat, crit, milestone);
+    if (milestone) shakePlay(true);
+    else if (combo >= 10) shakePlay(false);
     bumpHud();
+    if (combo >= 2) updateComboBadge(combo, rect);
 
     if (state.owned.has('popup')) {
       if (crit) spawnPopAt(x + rand(-6, 6), y - 8, sv(currentStage.critPop), 'crit');
-      else spawnPopAt(x + rand(-9, 9), y + rand(-4, 4), '+' + fmt(gain), '');
+      else spawnPopAt(x + rand(-9, 9), y + rand(-4, 4), '+' + fmt(gain), '', { juice: true });
     }
     if (state.owned.has('coffee')) {
       const cups = Math.min(3, Math.floor(state.clicks / 35));
@@ -1990,6 +2160,10 @@
     updateClockDisplay();
     updateAffordability();
     updateRing(false);
+    if (state.combo > 1 && ts - state.lastClickAt > COMBO_WINDOW) {
+      state.combo = 0;
+      hideComboBadge();
+    }
   }
 
   /* ======================================================================
@@ -3003,6 +3177,7 @@
     widgets = [];
     Sound.stopLofi();
     Sound.cut();
+    Haptics.clear();
 
     els.app.dataset.phase = 'ending';
     els.cutFlash.classList.remove('is-cut');
@@ -3373,6 +3548,7 @@
     }
     els.dayBadge.setAttribute('aria-label', t('dayBadgeAria') + ' · ' + sv(st.dayName));
     els.muteBtn.setAttribute('aria-label', Sound.muted ? t('unmuteAria') : t('muteAria'));
+    applyHaptics();
     els.langBtn.setAttribute('aria-label', lang === 'ko' ? '언어 전환: English' : 'Switch language: 한국어');
     updateTitle();
     updateHud(true);
@@ -3416,6 +3592,25 @@
     if (!Sound.muted) Sound.uiTick();
   }
 
+  function applyHaptics() {
+    const b = els.hapticsBtn;
+    if (!b) return;
+    b.hidden = !Haptics.supported;
+    b.classList.toggle('is-off', !Haptics.enabled);
+    b.setAttribute('aria-pressed', Haptics.enabled ? 'true' : 'false');
+    b.setAttribute('aria-label', Haptics.enabled ? t('hapticsOnAria') : t('hapticsOffAria'));
+    b.title = t('hapticsTitle') + ' (H)';
+  }
+  function toggleHaptics() {
+    if (!Haptics.supported) { showToast(t('hapticsUnsupported'), 2200); return; }
+    Haptics.enabled = !Haptics.enabled;
+    try { localStorage.setItem('mc_haptics', Haptics.enabled ? '1' : '0'); } catch (e) { /* noop */ }
+    applyHaptics();
+    if (Haptics.enabled) Haptics.pulse(10);
+    Sound.uiTick();
+    showToast(Haptics.enabled ? t('hapticsOnToast') : t('hapticsOffToast'), 1600);
+  }
+
   function resetGame() {
     state.session += 1;
     clearAllTimers();
@@ -3450,8 +3645,11 @@
     els.dopNum.textContent = '0';
     els.cpsRow.hidden = true;
     els.cpsText.textContent = '';
-    els.workBtn.classList.remove('is-coffee', 'is-leave', 'is-pressed');
+    els.workBtn.classList.remove('is-coffee', 'is-leave', 'is-pressed', 'is-tapped');
     els.workBtnLabel.style.fontSize = '';
+    els.tapFx.innerHTML = '';
+    els.btnWrap.classList.remove('is-shake', 'is-shake-big');
+    hideComboBadge();
     els.btnCup.hidden = true;
     els.coffeeIv.hidden = true;
     els.ringFg.classList.remove('is-leave');
@@ -3507,6 +3705,7 @@
 
     els.langBtn.addEventListener('click', () => setLang(lang === 'ko' ? 'en' : 'ko'));
     els.muteBtn.addEventListener('click', toggleMute);
+    els.hapticsBtn.addEventListener('click', toggleHaptics);
     els.shareBtn.addEventListener('click', shareRecord);
     els.restartBtn.addEventListener('click', () => { Sound.uiTick(); resetGame(); });
     els.nextBtn.addEventListener('click', () => {
@@ -3529,6 +3728,7 @@
       }
       if (overlayOpen) return;
       if (e.code === 'KeyM') { toggleMute(); return; }
+      if (e.code === 'KeyH') { toggleHaptics(); return; }
       if (e.code === 'Space' || e.code === 'Enter') {
         const ae = document.activeElement;
         if (state.phase === 'ending') return;
@@ -3580,6 +3780,8 @@
     urlStageAccess = sid;
     // 음소거
     try { Sound.muted = localStorage.getItem('mc_mute') === '1'; } catch (e) { Sound.muted = false; }
+    // 진동 설정 (기본 ON)
+    try { Haptics.enabled = localStorage.getItem('mc_haptics') !== '0'; } catch (e) { Haptics.enabled = true; }
     applyMute();
     applyLang();
     resetGame();
@@ -3602,6 +3804,8 @@
         owned: Array.from(state.owned), chaos: countChaos(), elapsedMs: Math.round(state.elapsedMs),
         leaveReady: state.leaveReady, clickPower: state.clickPower, title: document.title,
         lang: lang, muted: Sound.muted,
+        combo: state.combo, haptics: Haptics.enabled, hapticsSupported: Haptics.supported,
+        comboBadge: els.comboBadge ? els.comboBadge.classList.contains('is-show') : false,
         audio: Sound.ctx ? Sound.ctx.state : 'none', lofi: !!Sound.lofi, melody: !!Sound.melody,
         ending: state.ending ? {
           timeMs: Math.round(state.ending.timeMs), clicks: state.ending.clicks, chaos: state.ending.chaos,
