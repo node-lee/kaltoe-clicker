@@ -80,40 +80,66 @@ button { font-family: inherit; color: inherit; }
 }
 #app.has-ticker { --ticker-h: 34px; }
 
-/* ---------- 배경 장식: 혼돈이 커질수록 은은하게 아수라장 ---------- */
+/* ---------- 배경 장식: 혼돈이 커질수록 자극 폭주 + 요일별 컬러 테마 ---------- */
 .bg-fx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.bg-fx i { position: absolute; display: block; opacity: 0; transition: opacity 1.4s ease; }
+.bg-fx i { position: absolute; display: block; opacity: 0; transition: opacity 1.1s ease, background 1s ease; }
 .bg-a {
-  width: 70vmax; height: 70vmax; left: -24vmax; top: -28vmax; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 200, 140, .55) 0%, rgba(255, 200, 140, 0) 68%);
+  width: 72vmax; height: 72vmax; left: -24vmax; top: -28vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 140, .6) 0%, rgba(255, 200, 140, 0) 68%);
 }
 .bg-b {
-  width: 62vmax; height: 62vmax; right: -26vmax; bottom: -24vmax; border-radius: 50%;
-  background: radial-gradient(circle, rgba(160, 205, 255, .5) 0%, rgba(160, 205, 255, 0) 68%);
+  width: 64vmax; height: 64vmax; right: -26vmax; bottom: -24vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(160, 205, 255, .58) 0%, rgba(160, 205, 255, 0) 68%);
 }
 .bg-c {
-  width: 48vmax; height: 48vmax; right: -18vmax; top: -20vmax; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 170, 190, .45) 0%, rgba(255, 170, 190, 0) 68%);
+  width: 54vmax; height: 54vmax; right: -16vmax; top: -18vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 140, 180, .55) 0%, rgba(255, 140, 180, 0) 68%);
 }
 .bg-dots {
   inset: 0;
-  background-image: radial-gradient(rgba(20, 20, 20, .11) 1.3px, transparent 1.4px);
-  background-size: 26px 26px;
+  background-image: radial-gradient(rgba(20, 20, 20, .12) 1.4px, transparent 1.5px);
+  background-size: 24px 24px;
 }
-#app[data-chaos="1"] .bg-a { opacity: .45; }
-#app[data-chaos="1"] .bg-dots { opacity: .35; }
-#app[data-chaos="2"] .bg-a { opacity: .7; }
-#app[data-chaos="2"] .bg-b { opacity: .55; }
-#app[data-chaos="2"] .bg-dots { opacity: .55; }
-#app[data-chaos="3"] .bg-a { opacity: .85; }
-#app[data-chaos="3"] .bg-b { opacity: .75; }
-#app[data-chaos="3"] .bg-c { opacity: .55; }
-#app[data-chaos="3"] .bg-dots { opacity: .7; }
-#app[data-chaos="4"] .bg-a { opacity: 1; }
-#app[data-chaos="4"] .bg-b { opacity: .9; }
-#app[data-chaos="4"] .bg-c { opacity: .8; }
-#app[data-chaos="4"] .bg-dots { opacity: .85; }
+#app[data-chaos="1"] .bg-a { opacity: .55; }
+#app[data-chaos="1"] .bg-dots { opacity: .4; }
+#app[data-chaos="2"] .bg-a { opacity: .8; animation: blobDrift 9s ease-in-out infinite alternate; }
+#app[data-chaos="2"] .bg-b { opacity: .68; animation: blobDrift 11s ease-in-out infinite alternate-reverse; }
+#app[data-chaos="2"] .bg-dots { opacity: .62; }
+#app[data-chaos="3"] .bg-a { opacity: .95; animation: blobDrift 6.5s ease-in-out infinite alternate; }
+#app[data-chaos="3"] .bg-b { opacity: .88; animation: blobDrift 7.5s ease-in-out infinite alternate-reverse; }
+#app[data-chaos="3"] .bg-c { opacity: .78; animation: blobPulse 4s ease-in-out infinite; }
+#app[data-chaos="3"] .bg-dots { opacity: .8; background-size: 20px 20px; }
+#app[data-chaos="4"] .bg-a { opacity: 1; animation: blobDrift 4.2s ease-in-out infinite alternate; }
+#app[data-chaos="4"] .bg-b { opacity: 1; animation: blobDrift 4.8s ease-in-out infinite alternate-reverse; }
+#app[data-chaos="4"] .bg-c { opacity: .95; animation: blobPulse 2.4s ease-in-out infinite; }
+#app[data-chaos="4"] .bg-dots { opacity: .95; background-size: 16px 16px; }
+@keyframes blobDrift { from { transform: translate(0, 0) scale(1); } to { transform: translate(6vmax, 4vmax) scale(1.14); } }
+@keyframes blobPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 #app[data-phase="ending"] .bg-fx { opacity: 0; }
+
+/* 요일별 분위기 테마 */
+#app[data-stage="tue"] { background: #fff7f5; }
+#app[data-stage="tue"] .bg-a { background: radial-gradient(circle, rgba(255, 110, 95, .42) 0%, rgba(255,110,95,0) 68%); }
+#app[data-stage="wed"] { background: #f2f9ff; }
+#app[data-stage="wed"] .bg-b { background: radial-gradient(circle, rgba(56, 152, 255, .42) 0%, rgba(56,152,255,0) 68%); }
+#app[data-stage="thu"] { background: #f8f3ff; }
+#app[data-stage="thu"] .bg-c { background: radial-gradient(circle, rgba(168, 85, 247, .42) 0%, rgba(168,85,247,0) 68%); }
+#app[data-stage="fri"] { background: #fff9eb; }
+#app[data-stage="fri"] .bg-a { background: radial-gradient(circle, rgba(251, 191, 36, .48) 0%, rgba(251,191,36,0) 68%); }
+#app[data-stage="sat"] { background: #fff2f8; }
+#app[data-stage="sat"] .bg-c { background: radial-gradient(circle, rgba(236, 72, 153, .45) 0%, rgba(236,72,153,0) 68%); }
+
+.up-benefit {
+  display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 6px;
+  font-size: 10px; font-weight: 800; color: var(--accent);
+  background: rgba(255, 90, 31, .1);
+}
+.up-card.is-final .up-benefit { color: var(--green-deep); background: rgba(18, 183, 106, .14); }
+.up-lv {
+  display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px;
+  font-size: 10px; font-weight: 800; color: #fff; background: var(--accent);
+  vertical-align: middle;
+}
 
 /* ---------- 플레이 레이어 ---------- */
 #play {
@@ -213,33 +239,44 @@ button { font-family: inherit; color: inherit; }
 #haptics-btn.is-off .ico-off { display: block; }
 #haptics-btn.is-off { color: #8b8b86; border-color: var(--line); background: rgba(255, 255, 255, .6); }
 
-/* ---------- HUD ---------- */
+/* ---------- HUD (클릭 버튼 바로 위 배치) ---------- */
 .hud {
   position: absolute; left: 0; right: 0;
-  top: calc(var(--below-top) + 6px);
-  z-index: 320; text-align: center; pointer-events: none;
+  top: calc(50% - 178px);
+  z-index: 520; text-align: center; pointer-events: none;
   opacity: 0; transform: translateY(8px);
   transition: opacity .4s ease, transform .5s var(--ease-out);
 }
 #app[data-phase="playing"] .hud { opacity: 1; transform: none; }
 [data-phase="ending"] .hud { transition: none; }
+@media (max-height: 680px) {
+  .hud { top: calc(50% - 156px); }
+}
 .hud-label {
-  font-size: 11.5px; font-weight: 700; letter-spacing: .2em;
+  font-size: 11px; font-weight: 800; letter-spacing: .2em;
   color: var(--muted); text-transform: uppercase;
 }
 .hud-num {
   font-family: var(--font-display); font-weight: 400;
-  font-size: clamp(46px, 13vw, 62px); line-height: 1.04;
+  font-size: clamp(38px, 11vw, 52px); line-height: 1.02;
   letter-spacing: .005em; font-variant-numeric: tabular-nums;
   color: var(--ink);
   transform-origin: 50% 60%;
+  text-shadow: 0 2px 10px rgba(255, 255, 255, .85);
 }
 .hud-num.is-bump { animation: numBump .14s var(--ease-out); }
-.hud-cps { margin-top: 1px; height: 22px; }
+.hud-cps { margin-top: 2px; height: 20px; }
 .hud-cps span {
-  display: inline-block; padding: 2px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; letter-spacing: .01em;
-  color: #067647; background: rgba(18, 183, 106, .12);
+  display: inline-block; padding: 1px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .01em;
+  color: #067647; background: rgba(18, 183, 106, .14);
+  font-variant-numeric: tabular-nums;
+}
+.hud-power {
+  display: inline-block; margin-top: 3px; padding: 1px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .01em;
+  color: var(--accent); background: rgba(255, 90, 31, .1);
+  border: 1px solid rgba(255, 90, 31, .2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -365,15 +402,15 @@ button { font-family: inherit; color: inherit; }
 }
 .work-btn.is-coffee .work-btn-label { font-size: 36px; }
 .btn-cup {
-  position: absolute; right: -20px; top: -16px; width: 58px; height: 70px;
-  transform: rotate(9deg); pointer-events: none;
+  position: absolute; right: -46px; top: -28px; width: 58px; height: 70px;
+  transform: rotate(12deg); pointer-events: none; z-index: 1;
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .28));
   transition: transform .2s var(--ease-pop);
 }
-.work-btn.is-pressed .btn-cup { transform: rotate(-4deg) scale(1.06); }
+.work-btn.is-pressed .btn-cup { transform: rotate(-2deg) scale(1.06); }
 .coffee-iv {
-  position: absolute; left: -30px; top: -52px; width: 78px; height: 132px;
-  pointer-events: none; z-index: 3; transform-origin: 50% 100%;
+  position: absolute; left: -124px; top: -54px; width: 78px; height: 132px;
+  pointer-events: none; z-index: 1; transform-origin: 50% 100%;
   animation: ivSwing 3.2s ease-in-out infinite;
   filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .18));
 }

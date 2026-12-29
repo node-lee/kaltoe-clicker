@@ -98,8 +98,8 @@
     breaths: { ko: '호흡 {n}회', en: 'Breaths {n}' },
     endingTitleLabel: { ko: '오늘의 칭호', en: "TODAY'S TITLE" },
     statTime: { ko: '걸린 시간', en: 'TIME' },
-    statClicks: { ko: '총 클릭 수', en: 'CLICKS' },
-    statChaos: { ko: '해금한 혼돈', en: 'CHAOS' },
+    statClicks: { ko: '멍 때린 총 횟수', en: 'TOTAL DAZES' },
+    statChaos: { ko: '수집한 자극', en: 'STIM COLLECTED' },
     statClicksVal: { ko: '{n}번', en: '{n}' },
     statChaosVal: { ko: '{n}개', en: '{n}' },
     best: { ko: '최고 기록 {t}', en: 'Best {t}' },
@@ -1173,6 +1173,8 @@
     spent: 0,
     cps: 0,
     clickPower: 1,
+    cardCount: 0,
+    globalMult: 1,
     clicks: 0,
     crits: 0,
     owned: new Set(),
@@ -1210,7 +1212,7 @@
   function cacheEls() {
     const g = (id) => document.getElementById(id);
     els = {
-      app: g('app'), play: g('play'), layer: g('widget-layer'), hud: g('hud'), hudLabel: g('hud-label'), dopNum: g('dopamine-num'),
+      app: g('app'), play: g('play'), layer: g('widget-layer'), hud: g('hud'), hudLabel: g('hud-label'), dopNum: g('dopamine-num'), hudPower: g('hud-power'),
       cpsRow: g('cps-row'), cpsText: g('cps-text'), ticker: g('news-ticker'), newsBadgeText: g('news-badge-text'),
       newsTrack: g('news-track'), vignette: g('vignette'), flash: g('flash-layer'), banner: g('banner'),
       btnWrap: g('btn-wrap'), ringFg: g('ring-fg'), coffeeIv: g('coffee-iv'), workBtn: g('work-btn'),
@@ -1663,12 +1665,75 @@
   ];
   function comboHeat(c) { return c >= 20 ? 3 : c >= 10 ? 2 : c >= 5 ? 1 : 0; }
 
+  const MAX_CARDS = 10;
+  const STAGE_MODS = {
+    mon: { clickMult: 1, cpsMult: 1, critChance: 0.18, startCard: 0, startTicker: false },
+    tue: { clickMult: 1.25, cpsMult: 1.15, critChance: 0.22, startCard: 1, startTicker: false },
+    wed: { clickMult: 1.15, cpsMult: 1.25, critChance: 0.34, startCard: 1, startTicker: true },
+    thu: { clickMult: 1.2, cpsMult: 1.5, critChance: 0.24, startCard: 2, startTicker: true },
+    fri: { clickMult: 1.5, cpsMult: 1.4, critChance: 0.28, startCard: 2, startTicker: true },
+    sat: { clickMult: 1.6, cpsMult: 1.6, critChance: 0.36, startCard: 3, startTicker: true }
+  };
+  const UP_BENEFIT = {
+    card: { ko: '카드 +1 · 전체 배수 +0.5×', en: '+1 card · +0.5× mult' },
+    title: { ko: '클릭 +1 · 초당 +2', en: 'Click +1 · +2/s' },
+    popup: { ko: '크리티컬 ×7 · 클릭 +2', en: 'Crit ×7 · Click +2' },
+    cps: { ko: '초당 표시 · 전체 ×1.1', en: 'CPS HUD · All ×1.1' },
+    coffee: { ko: '클릭 ×2 · 수혈팩 장착', en: 'Click ×2 · IV drip' },
+    news: { ko: '속보 티커 · 클릭 +3', en: 'Ticker · Click +3' },
+    kakao: { ko: '단톡 폭주 · 전체 ×1.15', en: 'Chat flood · All ×1.15' },
+    carrot: { ko: '당근 폭격 · 클릭 +4', en: 'Karrot ping · Click +4' },
+    roulette: { ko: '룰렛 자동 · 클릭 +5', en: 'Auto wheel · Click +5' },
+    lofi: { ko: '로파이 비트 · 전체 ×1.2', en: 'Lo-fi · All ×1.2' },
+    stock: { ko: '주식 도박 · 클릭 +6', en: 'Stocks · Click +6' },
+    security: { ko: '보안 퀴즈 · 전체 ×1.25', en: 'Popups · All ×1.25' },
+    meditate: { ko: '클릭 ×2 · 배속 명상', en: 'Click ×2 · 2× zen' },
+    shredder: { ko: '문서 파쇄 · 클릭 +10', en: 'Shredder · Click +10' },
+    lucky: { ko: '럭키박스 · 전체 ×1.3', en: 'Lucky box · All ×1.3' },
+    overtime: { ko: '클릭 ×1.5 · 폭주 피버', en: 'Click ×1.5 · Fever' },
+    leave: { ko: '지금 바로 클리어!', en: 'Instant clear!' }
+  };
+  const UP_CLICK_FLAT = { title: 1, popup: 2, news: 3, carrot: 4, roulette: 5, stock: 6, shredder: 10 };
+  const UP_GLOBAL_MULT = { cps: 1.1, kakao: 1.15, lofi: 1.2, security: 1.25, lucky: 1.3 };
+
+  function cardCost(base) {
+    return Math.round(base * Math.pow(1.65, state.cardCount));
+  }
+  function effectiveCost(u) {
+    return u.id === 'card' ? cardCost(u.cost) : u.cost;
+  }
+  function stageMod() {
+    return STAGE_MODS[currentStage.key] || STAGE_MODS.mon;
+  }
   function currentClickPower() { return state.clickPower; }
   function recomputeClickPower() {
-    let p = 1;
-    if (state.owned.has('coffee')) p *= 2;
-    if (state.owned.has('meditate')) p *= 2;
-    state.clickPower = p;
+    const mod = stageMod();
+    let mult = (1 + state.cardCount * 0.5);
+    Object.keys(UP_GLOBAL_MULT).forEach((id) => {
+      if (state.owned.has(id)) mult *= UP_GLOBAL_MULT[id];
+    });
+    state.globalMult = Math.round(mult * 100) / 100;
+
+    let flat = 1;
+    Object.keys(UP_CLICK_FLAT).forEach((id) => {
+      if (state.owned.has(id)) flat += UP_CLICK_FLAT[id];
+    });
+    let clickMult = mod.clickMult;
+    if (state.owned.has('coffee')) clickMult *= 2;
+    if (state.owned.has('meditate')) clickMult *= 2;
+    if (state.owned.has('overtime')) clickMult *= 1.5;
+    state.clickPower = Math.max(1, Math.round(flat * clickMult * state.globalMult));
+
+    // CPS에도 카드/전역 배수 + 요일 보정 적용
+    let baseCps = 0;
+    const list = currentUpgrades();
+    for (let i = 0; i < list.length; i++) {
+      const u = list[i];
+      if (u.final || !u.cps) continue;
+      if (u.id === 'card') baseCps += u.cps * state.cardCount;
+      else if (state.owned.has(u.id)) baseCps += u.cps;
+    }
+    state.cps = Math.round(baseCps * state.globalMult * mod.cpsMult * 10) / 10;
   }
 
   /* 팝업 (떠오르는 숫자) — 클릭 팝은 살짝 랜덤한 각도·크기로 통통 튀며 상승 */
@@ -1737,7 +1802,10 @@
       lastShownDop = dInt;
       els.dopNum.textContent = fmt(dInt);
     }
-    if (state.owned.has('cps')) {
+    if (els.hudPower) {
+      els.hudPower.textContent = '클릭 +' + fmt(state.clickPower) + ' · 배수 ×' + (Math.round(state.globalMult * 100) / 100);
+    }
+    if (state.owned.has('cps') || state.cps > 0) {
       if (els.cpsRow.hidden) els.cpsRow.hidden = false;
       const txt = tf('cpsText', { n: fmtCps(state.cps) });
       if (txt !== lastCpsText) { lastCpsText = txt; els.cpsText.textContent = txt; }
@@ -1805,7 +1873,10 @@
     return window.innerHeight <= 700 ? 3 : 4;
   }
   function visibleUpgrades() {
-    return currentUpgrades().filter((u) => !state.owned.has(u.id)).slice(0, dockVisibleCount());
+    return currentUpgrades().filter((u) => {
+      if (u.id === 'card') return state.cardCount < MAX_CARDS;
+      return !state.owned.has(u.id);
+    }).slice(0, dockVisibleCount());
   }
   function updateDockHeader() {
     const n = countChaos();
@@ -1819,13 +1890,17 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.dataset.id = u.id;
-      const aff = state.dopamine >= u.cost;
+      const cost = effectiveCost(u);
+      const aff = state.dopamine >= cost;
+      const isCard = u.id === 'card';
+      const lvTag = isCard ? '<span class="up-lv">' + state.cardCount + '/' + MAX_CARDS + '</span>' : '';
+      const benefit = UP_BENEFIT[u.id] ? '<span class="up-benefit">' + esc(UP_BENEFIT[u.id][lang]) + '</span>' : '';
       card.className = 'up-card' + (u.final ? ' is-final' : '') + (u.id === newId ? ' is-new' : '') + (aff ? ' is-afford' : ' is-locked');
       card.innerHTML =
         '<span class="up-ico" style="background:' + u.bg + '">' + u.icon + '</span>' +
-        '<span class="up-text"><span class="up-name">' + esc(u.name[lang]) + '</span>' +
-        '<span class="up-desc">' + esc(u.desc[lang]) + '</span></span>' +
-        '<span class="up-cost"><b>' + fmt(u.cost) + '</b><small>' + esc(t('costUnit')) + '</small></span>';
+        '<span class="up-text"><span class="up-name">' + esc(u.name[lang]) + lvTag + '</span>' +
+        '<span class="up-desc">' + esc(u.desc[lang]) + '</span>' + benefit + '</span>' +
+        '<span class="up-cost"><b>' + fmt(cost) + '</b><small>' + esc(t('costUnit')) + '</small></span>';
       card.addEventListener('click', () => tryBuy(u.id, card));
       els.dockList.appendChild(card);
     });
@@ -1838,13 +1913,13 @@
     if (!els.dock.classList.contains('is-open')) return;
     const vis = visibleUpgrades();
     let key = '';
-    for (let i = 0; i < vis.length; i++) key += state.dopamine >= vis[i].cost ? '1' : '0';
-    key += '|' + vis.map((u) => u.id).join(',');
+    for (let i = 0; i < vis.length; i++) key += state.dopamine >= effectiveCost(vis[i]) ? '1' : '0';
+    key += '|' + vis.map((u) => u.id + (u.id === 'card' ? state.cardCount : '')).join(',');
     if (key === lastAffordKey) return;
     lastAffordKey = key;
     const cards = els.dockList.children;
     for (let i = 0; i < cards.length && i < vis.length; i++) {
-      const aff = state.dopamine >= vis[i].cost;
+      const aff = state.dopamine >= effectiveCost(vis[i]);
       cards[i].classList.toggle('is-afford', aff);
       cards[i].classList.toggle('is-locked', !aff);
     }
@@ -1881,7 +1956,10 @@
   let dockNewTimer = 0;
   let dockPingTimer = 0;
   function affordableUpgrades() {
-    return currentUpgrades().filter((u) => !state.owned.has(u.id) && state.dopamine >= u.cost);
+    return currentUpgrades().filter((u) => {
+      if (u.id === 'card') return state.cardCount < MAX_CARDS && state.dopamine >= effectiveCost(u);
+      return !state.owned.has(u.id) && state.dopamine >= u.cost;
+    });
   }
   function resetDockAlert() {
     dockAlertKey = null;
@@ -1952,20 +2030,48 @@
     state.combo = 0;
     hideComboBadge();
     els.app.dataset.phase = 'playing';
+    const mod = stageMod();
+    if (mod.startCard > 0) {
+      state.cardCount = mod.startCard;
+      state.owned.add('card');
+      for (let i = 0; i < mod.startCard; i++) spawnCard();
+    }
+    if (mod.startTicker) {
+      state.owned.add('news');
+      els.ticker.hidden = false;
+      els.newsBadgeText.textContent = t('newsBadge');
+      els.app.classList.add('has-ticker');
+      buildTicker();
+    }
+    recomputeClickPower();
+    updateChaosStage();
     updateTitle();
     setDockOpen(false, { silent: true });
     renderDock(null);
     updateDockAlert(true);
+    updateHud(true);
     refreshMetrics();
     later(refreshMetrics, 560);
     updateClockDisplay();
     updateRing(true);
+    if (currentStage.key !== 'mon') {
+      const twist = {
+        tue: '🔥 화요일 특전: 기본 카드 1장 + 클릭 ×1.25!',
+        wed: '📰 수요일 특전: 속보 LIVE + 크리티컬 34%!',
+        thu: '⚡ 목요일 특전: 카드 2장 + 초당 멍 ×1.5!',
+        fri: '🎉 금요일 특전: 골든 클릭 ×1.5 + 카드 2장!',
+        sat: '👑 토요일 보스: 카드 3장 + 초고속 혼돈 ×1.6!'
+      }[currentStage.key];
+      if (twist) showBanner(twist, '✨', { ms: 2600 });
+    }
   }
 
   function tryBuy(id, cardEl) {
     const u = upById(id);
-    if (!u || state.owned.has(id) || state.phase !== 'playing' || state.leaveReady) return;
-    if (state.dopamine < u.cost) {
+    if (!u || state.phase !== 'playing' || state.leaveReady) return;
+    if (id === 'card' ? state.cardCount >= MAX_CARDS : state.owned.has(id)) return;
+    const cost = effectiveCost(u);
+    if (state.dopamine < cost) {
       Sound.deny();
       if (cardEl) {
         cardEl.classList.remove('is-denied');
@@ -1976,10 +2082,14 @@
       showBanner(t('notEnough'), '💸', { ms: 1300 });
       return;
     }
-    state.dopamine -= u.cost;
-    state.spent += u.cost;
-    state.owned.add(id);
-    if (u.cps) state.cps += u.cps;
+    state.dopamine -= cost;
+    state.spent += cost;
+    if (id === 'card') {
+      state.cardCount += 1;
+      state.owned.add('card');
+    } else {
+      state.owned.add(id);
+    }
     recomputeClickPower();
     Sound.buy();
     Haptics.buy();
@@ -1992,7 +2102,7 @@
     for (let i = idx + 1; i < list.length; i++) {
       if (!state.owned.has(list[i].id)) { nextU = list[i]; break; }
     }
-    renderDock(nextU ? nextU.id : null);
+    renderDock(id === 'card' ? 'card' : (nextU ? nextU.id : null));
     updateDockAlert(false);
     onUpgradeUnlocked(u);
   }
@@ -2197,7 +2307,7 @@
     const combo = state.combo;
     const heat = comboHeat(combo);
     const milestone = combo >= 10 && combo % 10 === 0;
-    const crit = state.owned.has('popup') && Math.random() < 0.15;
+    const crit = state.owned.has('popup') && Math.random() < stageMod().critChance;
     const base = state.clickPower;
     const gain = crit ? base * 7 : base;
     state.dopamine += gain;
@@ -3592,7 +3702,7 @@
 
   function applyStageUI() {
     const st = currentStage;
-    els.app.dataset.stage = String(st.id);
+    els.app.dataset.stage = st.key;
     els.app.style.setProperty('--accent', st.accent);
     els.app.style.setProperty('--accent-soft', st.accentSoft);
     els.ending.dataset.theme = st.endingTheme;
@@ -3759,6 +3869,8 @@
     state.elapsedMs = 0; state.lastClickAt = 0; state.combo = 0;
     state.leaveReady = false; state.cupsShown = 0; state.ending = null;
     state.clickPower = 1;
+    state.cardCount = 0;
+    state.globalMult = 1;
 
     els.app.dataset.phase = 'start';
     els.app.dataset.chaos = '0';
